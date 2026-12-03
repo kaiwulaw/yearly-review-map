@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yearly Review Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one-screen tool. Top bar, cluster map on the left, 390px working panel on the right. */
+  --bg:#f3f3ef; --surface:#fcfcfb; --surface-2:#f0f0eb; --hull:#f3f3ee;
+  --ink:#15171c; --ink-2:#50535a; --ink-3:#7b7e85; --line:#d8d8d1;
+  --accent:#5a46c8; --accent-ink:#ffffff; --accent-soft:#ebe8fb;
+  --law:#2a78d6; --disc:#eb6834; --other:#1baf7a;
+  --warn:#7a5200; --warn-soft:#fdf1d3;
+  --font-ui:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-title:"Literata",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#111110; --surface:#1a1a19; --surface-2:#242422; --hull:#212120;
+    --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#918f87; --line:#3b3b37;
+    --accent:#9c92f0; --accent-ink:#14121f; --accent-soft:#2b2748;
+    --law:#3987e5; --disc:#d95926; --other:#199e70;
+    --warn:#f2c14e; --warn-soft:#3a3016;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111110; --surface:#1a1a19; --surface-2:#242422; --hull:#212120;
+  --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#918f87; --line:#3b3b37;
+  --accent:#9c92f0; --accent-ink:#14121f; --accent-soft:#2b2748;
+  --law:#3987e5; --disc:#d95926; --other:#199e70;
+  --warn:#f2c14e; --warn-soft:#3a3016;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.45;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- top bar ---------- */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;flex-direction:column;margin-right:auto;min-width:200px}
+.brand h1{font-family:var(--font-title);font-weight:600;font-size:20px;line-height:1.15;margin:0;letter-spacing:-.005em}
+.brand p{margin:2px 0 0;color:var(--ink-2);font-size:12.5px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.field{display:flex;align-items:center;gap:6px}
+.field label{font-size:12px;color:var(--ink-2)}
+input[type=search],select,textarea,input[type=text]{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;min-height:32px}
+input[type=search]{width:290px;max-width:60vw}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:6px 10px;min-height:32px;border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+.seg button:first-child{border-left:0}
+.seg button{color:var(--ink-3)}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 11px;min-height:32px}
+.btn:hover{border-color:var(--ink-3)}
+.btn[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.small{padding:3px 8px;min-height:26px;font-size:12.5px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.status[data-mode=shared]::before{background:var(--other)}
+.status[data-mode=local],.status[data-mode=readonly]{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.status[data-mode=local]::before,.status[data-mode=readonly]::before{background:var(--warn)}
+
+/* ---------- work area ---------- */
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 390px}
+.map{position:relative;min-height:0;background:var(--surface);overflow:hidden;display:flex;flex-direction:column}
+#svg{display:block;width:100%;flex:1;min-height:0;touch-action:none;cursor:grab}
+#svg:active{cursor:grabbing}
+.panel{border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+@media (max-width:920px){
+  html,body{height:auto}
+  .work{grid-template-columns:1fr}
+  .map{height:66vh;min-height:420px}
+  .panel{border-left:0;border-top:1px solid var(--line)}
+  input[type=search]{width:100%}
+}
+
+/* ---------- map marks ---------- */
+.hull{fill:var(--hull);stroke:var(--line);stroke-width:1.2}
+.hull.soft{stroke-dasharray:5 4}
+.hull.target{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+.hull.picked{stroke:var(--ink-2);stroke-width:1.8}
+.frame{fill:var(--hull);fill-opacity:.55;stroke:var(--line);stroke-width:1.2}
+.frame.target{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft);fill-opacity:.7}
+.frame.picked{stroke:var(--ink-2);stroke-width:1.8}
+.cl.subcl .hull{fill:var(--surface)}
+.cl.subcl .hull.target{fill:var(--accent-soft)}
+.cl.subcl .cl-name{font-weight:500}
+.cl-core{fill:var(--ink-3);text-anchor:middle;font-variant-numeric:tabular-nums}
+.cl-name{fill:var(--ink);font-weight:600;text-anchor:middle;cursor:pointer}
+.cl-sub{fill:var(--ink-2);text-anchor:middle;font-variant-numeric:tabular-nums}
+.band-line{stroke:var(--line);stroke-width:1}
+.band-label{fill:var(--ink-3);text-anchor:end;letter-spacing:.04em;text-transform:uppercase}
+.link{stroke:var(--ink-3);stroke-opacity:.2;stroke-width:.9}
+.link.cross{stroke-opacity:.26}
+.link.reply{stroke-dasharray:2 3;stroke-opacity:.6}
+.link.hot{stroke:var(--ink);stroke-opacity:.85;stroke-width:1.5}
+.tether{stroke:var(--accent);stroke-opacity:.55;stroke-width:1.2;stroke-dasharray:4 4;fill:none}
+.node{cursor:pointer}
+.node .mark{stroke:var(--surface);stroke-width:1.6}
+.node.key .mark{stroke:var(--ink);stroke-width:1.7}
+.node.law .mark{fill:var(--law)} .node.disc .mark{fill:var(--disc)} .node.other .mark{fill:var(--other)}
+.node .moved{fill:none;stroke:var(--accent);stroke-width:1.8;display:none}
+.node.is-moved .moved{display:block}
+.node .hit{fill:transparent}
+.node.dim{opacity:.13}
+.node.movable{cursor:grab}
+#selring{fill:none;stroke:var(--ink);stroke-width:2.2;pointer-events:none}
+
+.overlay{position:absolute;display:flex;gap:6px}
+.zoomer{top:10px;right:10px;flex-direction:column}
+.zoomer .btn{width:34px;padding:0;font-size:16px;line-height:1}
+.legend{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;padding:7px 12px;border-top:1px solid var(--line);background:var(--surface)}
+.legend .cap{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin-right:4px}
+.legend .gap{width:1px;height:16px;background:var(--line);margin:0 6px}
+.lg{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;background:transparent;border-radius:5px;padding:2px 6px 2px 3px;font-size:12px;color:var(--ink)}
+button.lg:hover{border-color:var(--line)}
+button.lg[aria-pressed=false]{color:var(--ink-3);text-decoration:line-through}
+button.lg[aria-pressed=false] svg{opacity:.3}
+.lg svg{flex:none}
+.notice{left:50%;top:10px;transform:translateX(-50%);background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 12px;font-size:12.5px;max-width:70%}
+.tip{position:fixed;z-index:20;pointer-events:none;max-width:320px;background:var(--ink);color:var(--surface);border-radius:6px;padding:7px 10px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+.tip span{opacity:.82}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--surface);border-radius:8px;padding:9px 14px;font-size:13px;max-width:min(520px,92vw)}
+
+/* ---------- panel ---------- */
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 8px;gap:2px;flex:none}
+.tabs button{border:0;background:transparent;padding:10px 9px 8px;border-bottom:2px solid transparent;color:var(--ink-2);font-weight:500}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.pane{flex:1;min-height:0;overflow:auto;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px}
+.pane[hidden]{display:none}
+.pane h2{font-family:var(--font-title);font-weight:600;font-size:18px;line-height:1.25;margin:0;text-wrap:balance}
+.pane h3{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}
+.pane p{margin:0}
+.muted{color:var(--ink-2)}
+.small{font-size:12.5px}
+.steps{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.tag.kai{background:var(--accent-soft);color:var(--accent)}
+.tag.moved{background:var(--accent);color:var(--accent-ink)}
+.tag.key{background:var(--ink);color:var(--surface)}
+.tag.flag,.tag.local,.tag.added{background:var(--warn-soft);color:var(--warn)}
+table.cl{width:100%;border-collapse:collapse;font-size:13px}
+table.cl th{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+table.cl td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.cl td.num,table.cl th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.cl tr.sep td{border-top:2px solid var(--line)}
+table.cl tr.subrow td:first-child{padding-left:22px}
+.linkbtn{border:0;background:transparent;padding:0;text-align:left;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.linkbtn:hover{text-decoration-color:var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.kw{display:flex;flex-wrap:wrap;gap:4px}
+.kw span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--ink-2)}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.box.note{background:var(--surface-2);border-color:transparent}
+.rowf{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rowf select{flex:1;min-width:150px}
+textarea{width:100%;min-height:56px;resize:vertical}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.list li:last-child{border-bottom:0}
+.list .who{font-size:12px;color:var(--ink-2)}
+.share{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface-2);gap:2px}
+.share i{display:block;background:var(--ink-3)}
+.share i.cur{background:var(--ink)}
+.share i.best{background:var(--accent)}
+.sharekey{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.sharekey div{display:flex;justify-content:space-between;gap:8px}
+.sharekey .n{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.catrow{display:flex;justify-content:space-between;font-size:13px;padding:2px 0}
+.catrow .n{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+a.ext{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
+.form{display:flex;flex-direction:column;gap:10px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--ink-2)}
+.form input,.form select,.form textarea{width:100%;color:var(--ink);font-size:14px}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form .hint{font-size:12.5px;color:var(--ink-2);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.form .err{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 10px;font-size:13px}
+.fallback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+.fallback[hidden]{display:none}
+.fallback .box{width:min(640px,100%);max-height:80vh}
+.fallback textarea{min-height:240px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <h1>Yearly Review Map</h1>
+    <p id="subline">2026 Scholarship Digest, Issues 5 to 8</p>
+  </div>
+  <div class="tools">
+    <div class="field">
+      <label for="q" class="sr">Search entries</label>
+      <input id="q" type="search" placeholder="Search title, author, venue or keyword" autocomplete="off">
+      <span id="qcount" class="small muted" aria-live="polite"></span>
+    </div>
+    <div class="field">
+      <span class="small muted" id="issue-label">Issue</span>
+      <div class="seg" role="group" aria-labelledby="issue-label" id="issues"></div>
+    </div>
+    <div class="field">
+      <label for="linkmode">Links</label>
+      <select id="linkmode">
+        <option value="cross">Between clusters</option>
+        <option value="all">All strong links</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <button class="btn" id="flagbtn" aria-pressed="false" title="Show only entries whose closest neighbours sit in another cluster">Possible misfits</button>
+    <button class="btn" id="addentry" hidden>Add entry</button>
+    <button class="btn" id="addbtn">New cluster</button>
+    <span class="status" id="status" data-mode="connecting">Connecting…</span>
+  </div>
+</header>
+
+<main class="work">
+  <section class="map" id="mapbox" aria-label="Cluster map">
+    <svg id="svg" role="img" aria-label="Network map of the 2026 yearly review. Each mark is one digest entry, grouped by cluster. The Clusters tab lists the same entries as text.">
+      <g id="view">
+        <g id="band"></g>
+        <g id="hulls"></g>
+        <g id="tethers"></g>
+        <g id="links"></g>
+        <g id="nodes"></g>
+        <circle id="selring" r="0"></circle>
+      </g>
+    </svg>
+    <div class="legend" id="legend"></div>
+    <div class="overlay zoomer">
+      <button class="btn" id="zin" aria-label="Zoom in">+</button>
+      <button class="btn" id="zout" aria-label="Zoom out">−</button>
+      <button class="btn" id="zfit" aria-label="Fit the whole map" title="Fit the whole map">⤢</button>
+    </div>
+    <div class="overlay notice" id="notice" hidden></div>
+  </section>
+
+  <aside class="panel" aria-label="Details">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-over" aria-controls="pane-over" aria-selected="true">Overview</button>
+      <button role="tab" id="tab-entry" aria-controls="pane-entry" aria-selected="false">Entry</button>
+      <button role="tab" id="tab-cluster" aria-controls="pane-cluster" aria-selected="false">Cluster</button>
+      <button role="tab" id="tab-changes" aria-controls="pane-changes" aria-selected="false">Changes<span class="badge" id="chgcount" hidden>0</span></button>
+    </div>
+    <div class="pane" id="pane-over" role="tabpanel" aria-labelledby="tab-over"></div>
+    <div class="pane" id="pane-entry" role="tabpanel" aria-labelledby="tab-entry" hidden></div>
+    <div class="pane" id="pane-cluster" role="tabpanel" aria-labelledby="tab-cluster" hidden></div>
+    <div class="pane" id="pane-changes" role="tabpanel" aria-labelledby="tab-changes" hidden></div>
+  </aside>
+</main>
+
+<div class="tip" id="tip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="fallback" id="fallback" hidden>
+  <div class="box">
+    <h3 id="fb-title">Copy this text</h3>
+    <label for="fb-text" class="sr">Text to copy</label>
+    <textarea id="fb-text" readonly></textarea>
+    <div class="rowf"><button class="btn" id="fb-close">Close</button><span class="small muted">Select all, then copy.</span></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+(async function(){
+'use strict';
+
+/* ================= configuration ================= */
+const BASE_CLUSTERS = [
+  {id:'T01',label:'1 · Wildlife law',name:'Wildlife law',kind:'kai',x:620,y:215,
+   note:'Key entries are the five Kai chose on 17 November. The wildlife list of the same date also counts the trade, CITES and wildlife-crime entries that this map shows in cluster 7.'},
+  {id:'T02',label:'2 · The field of animal law',name:'The field of animal law',kind:'kai',x:110,y:205,
+   note:'Since 1 December this theme has three subclusters, set up by Kai: 2a Animal privacy, 2b Legal personhood (theme 5 until then) and 2c Rights of nature (theme 6 until then). The count on the map covers the whole theme.'},
+  {id:'T02P',label:'2a · Animal privacy',name:'Animal privacy',kind:'sub',parent:'T02',x:345,y:205,
+   note:'The six articles of the Privacy Studies Journal special issue on animal privacy. Kai made them a subcluster of theme 2 on 1 December.'},
+  {id:'T05',label:'2b · Legal personhood',name:'Legal personhood',kind:'sub',parent:'T02',x:110,y:372,
+   note:'Theme 5 until 1 December, when Kai made it a subcluster of theme 2. On 2 December Kai dropped its key entries, as in 2a. The one key mark here, on Leshem’s article, makes it one of the five key entries of theme 2 as a whole.'},
+  {id:'T06',label:'2c · Rights of nature',name:'Rights of nature',kind:'sub',parent:'T02',x:345,y:372,
+   note:'Theme 6 until 1 December, when Kai made it a subcluster of theme 2. On 2 December Kai dropped its key entries, as in 2a. Proposed in the 10×5 draft; Kai made it one of his themes on 30 November.'},
+  {id:'T03',label:'3 · AI and animal law',name:'AI and animal law',kind:'kai',x:490,y:560},
+  {id:'T04',label:'4 · Animals in modern business',name:'Animals in modern business',kind:'kai',x:810,y:550},
+  {id:'T07',label:'7 · CITES and crime',name:'CITES and crime',kind:'kai',x:930,y:190,
+   note:'Renamed by Kai on 30 November from Wildlife trade, CITES & crime. Proposed in the 10×5 draft; Kai made it one of his themes on 30 November. Most of these entries are also on the 17 November wildlife list, so clusters 1 and 7 overlap in the current draft.'},
+  {id:'T08',label:'8 · One Health and AMR',name:'One Health and AMR',kind:'kai',x:1190,y:215,
+   note:'Renamed by Kai on 30 November from One Health & AMR. Proposed in the 10×5 draft; Kai made it one of his themes on 30 November.'},
+  {id:'T09',label:'9 · Farmed animals and food industry',name:'Farmed animals and food industry',kind:'kai',x:1150,y:560,
+   note:'Renamed by Kai on 30 November from Farmed animals & food. Proposed in the 10×5 draft; Kai made it one of his themes on 30 November.'},
+  {id:'T10',label:'10 · Sentience and multispecies justice',name:'Sentience and multispecies justice',kind:'kai',x:1045,y:375,
+   note:'Combined by Kai on 30 November from theme 10 (Sentience, rights theory & interspecies politics) and the Multispecies justice theme he had added the same day.'},
+  {id:'T11',label:'11 · Comparative and global animal law',name:'Comparative and global animal law',kind:'kai',x:190,y:563,
+   note:'Added by Kai on 30 November as a sixth named theme. Entries marked as placed by Kai are his own choices; those from the September old-entries supplement are first-pass placements.'},
+  {id:'RA',label:'A · NAMs and animal testing',name:'NAMs and animal testing',kind:'reserve',x:715,y:815},
+  {id:'RB',label:'B · Oceans & fisheries',name:'Oceans, fisheries & freshwater',kind:'reserve',x:985,y:810},
+  {id:'UN',label:'Not placed in a theme',name:'Not placed in a theme',kind:'pool',x:200,y:805,
+   note:'Entries with no home yet in the nine themes or the two proposed and reserve themes. Since 1 December this includes the five entries of reserve theme C (Activism & movement), which Kai cancelled.'}
+];
+const KIND = {kai:'Kai’s theme',proposed:'Proposed theme',reserve:'Proposed and reserve theme',pool:'Pool',custom:'Added by a reviewer',sub:'Subcluster of theme 2'};
+const KIND_NOTE = {
+  kai:'One of Kai’s themes for the review.',
+  proposed:'Proposed in the 10×5 draft and not yet confirmed.',
+  reserve:'Proposed and reserve theme, from the bench sheet.',
+  pool:'', custom:'Added on this map by a reviewer.',
+  sub:'A subcluster of theme 2, The field of animal law.'
+};
+const CATS = {
+  LR:{one:'Law review article',many:'Law review articles',fam:'law',shape:'circle'},
+  OL:{one:'Other law journal article',many:'Other law journal articles',fam:'law',shape:'square'},
+  OD:{one:'Article from another discipline',many:'Articles from other disciplines',fam:'disc',shape:'circle'},
+  RP:{one:'Report or white paper',many:'Reports & white papers',fam:'other',shape:'triangle'},
+  PP:{one:'Preprint',many:'Preprints',fam:'other',shape:'square'},
+  BK:{one:'Book or chapter',many:'Books & chapters',fam:'other',shape:'diamond'}
+};
+const CAT_ORDER = ['LR','OL','OD','RP','PP','BK'];
+const BASIS = {
+  K:'Kai’s own key entry for this theme',
+  P:'Pick in the 10×5 draft',
+  B:'Placed from the bench sheet',
+  W:'On the 17 November wildlife list',
+  F:'First-pass placement by Claude, not yet reviewed',
+  A:'Added on the map',
+  D:'Placed here by Kai on 30 November',
+  E:'Placed here by Kai on 1 December',
+  M:'Placed here by Kai'
+};
+// later placements carry their own day in e.bd, so a new day needs no new code here
+function basisText(e){ return e.b === 'M' && e.bd ? BASIS.M + ' on ' + e.bd : BASIS[e.b]; }
+const ISSUE_SPAN = {'5':'Jan–Mar','6':'Apr–Jun','7':'Jul–Sep','8':'Oct–Dec'};
+const SHAPES = {circle:d3.symbolCircle,square:d3.symbolSquare,triangle:d3.symbolTriangle,diamond:d3.symbolDiamond};
+const SHAPE_K = {circle:Math.PI,square:3.0,triangle:2.5,diamond:2.5};
+const R_NODE = 6.5, R_KEY = 9;
+const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= tiny DOM helpers ================= */
+const $ = s => document.querySelector(s);
+function el(tag, attrs){
+  const n = document.createElement(tag);
+  if (attrs) for (const k in attrs){
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k === 'text') n.textContent = v;
+    else if (k.slice(0,2) === 'on') n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (let i = 2; i < arguments.length; i++){
+    const c = arguments[i];
+    if (c == null || c === false) continue;
+    if (Array.isArray(c)) c.forEach(x => x != null && x !== false && n.append(x));
+    else n.append(c);
+  }
+  return n;
+}
+function symbolPath(cat, r){
+  const c = CATS[cat];
+  return d3.symbol().type(SHAPES[c.shape]).size(SHAPE_K[c.shape] * r * r)();
+}
+function miniSymbol(cat, cls){
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns,'svg'); s.setAttribute('width','16'); s.setAttribute('height','16'); s.setAttribute('viewBox','-8 -8 16 16'); s.setAttribute('aria-hidden','true');
+  const g = document.createElementNS(ns,'g'); g.setAttribute('class','node ' + CATS[cat].fam + (cls ? ' ' + cls : ''));
+  const p = document.createElementNS(ns,'path'); p.setAttribute('class','mark'); p.setAttribute('d', symbolPath(cat, 5.5));
+  g.append(p); s.append(g); return s;
+}
+let toastTimer = 0;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200);
+}
+
+/* ================= load data ================= */
+let entries, rawLinks;
+try {
+  const rs = await Promise.all([fetch('entries.json'), fetch('links.json')]);
+  if (!rs[0].ok || !rs[1].ok) throw new Error('HTTP ' + rs[0].status + '/' + rs[1].status);
+  entries = await rs[0].json(); rawLinks = await rs[1].json();
+} catch (err) {
+  $('#pane-over').append(el('p', {text:'The entry list could not be loaded (' + err.message + '). Reload the page; if it still fails, tell Kai.'}));
+  return;
+}
+const BASE_N = entries.length;
+const DETAIL = ['t','a','s','d','c','u','k','n'];
+const entryById = new Map(), baseIds = new Set();
+function setHay(e){ e.hay = [e.t, e.a, e.s, (e.k || []).join(' '), e.added ? '' : e.id].join(' ').toLowerCase(); }
+entries.forEach((e, i) => { e.i = i; e.issue = e.id.charAt(2); e.orig = {}; DETAIL.forEach(f => { e.orig[f] = e[f]; });
+  entryById.set(e.id, e); baseIds.add(e.id); setHay(e); });
+const nbBase = entries.map(() => []);
+rawLinks.forEach(l => { nbBase[l[0]].push({j:l[1], w:l[2], t:l[3]}); nbBase[l[1]].push({j:l[0], w:l[2], t:l[3]}); });
+nbBase.forEach(a => a.sort((x, y) => y.w - x.w));
+let nb = nbBase.map(a => a.slice());
+const strongSet = new Map();
+entries.forEach(e => nb[e.i].slice(0, 3).forEach(n => {
+  const a = Math.min(e.i, n.j), b = Math.max(e.i, n.j);
+  strongSet.set(a + '-' + b, {source:entries[a], target:entries[b], w:n.w, reply:n.t === 1});
+}));
+rawLinks.forEach(l => { if (l[3] === 1) strongSet.set(l[0] + '-' + l[1], {source:entries[l[0]], target:entries[l[1]], w:l[2], reply:true}); });
+const baseStrong = Array.from(strongSet.values());
+let strongLinks = baseStrong.slice();
+const addedKeys = [];
+
+/* ---------- closeness for entries added on the map: same recipe as the built links
+   (TF-IDF over title plus keywords, keywords counted twice, cosine similarity) ---------- */
+const STOP = new Set(('a an and the of in on for to from with by at as is are be or its their this that these those how what why when ' +
+  'toward towards into over under through between among across after before amid case study review new approach approaches insights ' +
+  'implications analysis perspective perspectives law legal laws policy policies regulation regulatory framework frameworks governance animal animals').split(' '));
+function tokens(text){
+  const m = String(text).toLowerCase().match(/[a-zà-ÿ][a-zà-ÿ\-']+/g) || [];
+  const u = m.filter(w => !STOP.has(w)), out = u.slice();
+  for (let i = 0; i < u.length - 1; i++) out.push(u[i] + ' ' + u[i + 1]);
+  return out;
+}
+function docText(t, k){ return [t].concat(k || [], k || []).join(' . '); }
+function counts(text){ const tf = new Map(); tokens(text).forEach(w => tf.set(w, (tf.get(w) || 0) + 1)); return tf; }
+let corpus = null;
+function buildCorpus(){
+  const df = new Map(), tfs = [];
+  for (let i = 0; i < BASE_N; i++){ const tf = counts(docText(entries[i].orig.t, entries[i].orig.k)); tf.forEach((c, w) => df.set(w, (df.get(w) || 0) + 1)); tfs.push(tf); }
+  const vec = tf => {
+    const v = new Map(); let n2 = 0;
+    tf.forEach((c, w) => { const d = df.get(w); if (!d) return; const x = (1 + Math.log(c)) * (Math.log((1 + BASE_N) / (1 + d)) + 1); v.set(w, x); n2 += x * x; });
+    const n = Math.sqrt(n2) || 1; v.forEach((x, w) => v.set(w, x / n)); return v;
+  };
+  corpus = {vec:vec, base:tfs.map(vec)};
+}
+function vectorOf(e){
+  if (e.i < BASE_N && !e.added) return corpus.base[e.i];
+  const text = docText(e.t, e.k);
+  if (e._vt !== text){ e._vt = text; e._v = corpus.vec(counts(text)); }
+  return e._v;
+}
+function cosine(a, b){
+  const x = a.size <= b.size ? a : b, y = x === a ? b : a; let sum = 0;
+  x.forEach((v, w) => { const u = y.get(w); if (u) sum += v * u; });
+  return sum;
+}
+
+/* ================= state ================= */
+const overrides = new Map();   // entry id -> {c,k,note,by,at,hist}
+const custom = new Map();      // cluster id -> {name,by,at}
+let clusters = [], clusterById = new Map();
+const extra = new Map();       // entry id -> details: an entry added on the map, or edited details of a digest entry
+const addedNodes = new Map();  // id -> node object of an added entry (kept so it holds its position)
+let remoteOverrides = new Map(), remoteCustom = new Map(), remoteExtra = new Map();
+let manage = false;            // may this viewer add and edit entries?
+let mode = 'connecting', db = null, user = null, myId = null;
+const names = {};
+const ui = {sel:null, selCluster:null, q:'', issues:new Set(['5','6','7','8']), cats:new Set(CAT_ORDER),
+            flagOnly:false, firstPassOnly:false, linkMode:'cross', tab:'over', addOpen:false, form:null};
+let userZoomed = false, zoomK = 1;
+
+function rebuildClusters(){
+  clusters = BASE_CLUSTERS.map(c => Object.assign({}, c, {hx:c.x, hy:c.y}));
+  const extra = Array.from(custom.entries()).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)));
+  extra.forEach((kv, i) => {
+    clusters.push({id:kv[0], label:kv[1].name, name:kv[1].name, kind:'custom', by:kv[1].by,
+                   hx:150 + (i % 5) * 235, hy:1050 + Math.floor(i / 5) * 200});
+  });
+  const prev = clusterById; clusterById = new Map();
+  clusters.forEach(c => { const p = prev.get(c.id); c.x = p ? p.x : c.hx; c.y = p ? p.y : c.hy; c.r = p ? p.r : 40; clusterById.set(c.id, c); });
+  clusters.forEach(c => { c.kids = clusters.filter(k => k.parent === c.id); });   // subclusters of a theme
+}
+function home(e){ return clusterById.has(e.th) ? e.th : 'UN'; }
+function cur(e){ const o = overrides.get(e.id); return (o && o.c && clusterById.has(o.c)) ? o.c : home(e); }
+function isKey(e){ const o = overrides.get(e.id); return (o && typeof o.k === 'boolean') ? o.k : !!e.key; }
+function isMoved(e){ return cur(e) !== home(e); }
+function canWrite(){ return true; }
+function members(cid){ return entries.filter(e => cur(e) === cid); }
+function hasKids(c){ return !!(c.kids && c.kids.length); }
+function family(c){ return [c].concat(c.kids || []); }               // a theme together with its subclusters
+function familyMembers(c){ const ids = new Set(family(c).map(x => x.id)); return entries.filter(e => ids.has(cur(e))); }
+function isTheme(c){ return c.kind === 'kai' || c.kind === 'proposed'; }
+function fullName(c){ const p = c.parent && clusterById.get(c.parent); return p ? p.name + ' / ' + c.name : c.name; }
+function affinity(e){
+  const per = new Map();
+  nb[e.i].forEach(n => { const c = cur(entries[n.j]); const a = per.get(c) || []; if (a.length < 3) a.push(n.w); per.set(c, a); });
+  const out = []; per.forEach((a, c) => out.push({c:c, v:a.reduce((s, x) => s + x, 0)}));
+  out.sort((a, b) => b.v - a.v); return out;
+}
+function suggestion(e){
+  const a = affinity(e), c = cur(e);
+  const here = a.find(x => x.c === c), best = a.find(x => x.c !== 'UN');
+  if (best && best.c !== c && best.v >= 0.45 && best.v >= 1.6 * (here ? here.v : 0)) return best.c;
+  return null;
+}
+
+/* ================= map scaffolding ================= */
+const svg = d3.select('#svg'), view = d3.select('#view');
+const gHulls = d3.select('#hulls'), gLinks = d3.select('#links'), gNodes = d3.select('#nodes'), gTethers = d3.select('#tethers'), gBand = d3.select('#band');
+const selring = d3.select('#selring');
+gBand.append('line').attr('class','band-line').attr('x1',30).attr('x2',1270).attr('y1',660).attr('y2',660);
+gBand.append('text').attr('class','band-label').attr('x',1270).attr('y',682).text('Proposed and reserve themes, and entries not yet placed');
+
+const zoom = d3.zoom().scaleExtent([0.35, 6]).on('zoom', ev => {
+  view.attr('transform', ev.transform); zoomK = ev.transform.k;
+  if (ev.sourceEvent) userZoomed = true;
+  sizeLabels();
+});
+svg.call(zoom).on('dblclick.zoom', null);
+svg.on('click', ev => { if (ev.target === svg.node()) { ui.sel = null; renderAll(); } });
+
+function sizeLabels(){
+  const fs = Math.max(9, Math.min(26, 13 / zoomK)), fs2 = Math.max(8, Math.min(22, 11 / zoomK));
+  const block = 0.55 * fs2 + fs2 + 0.25 * fs + fs;        // room a two-line label takes above its circle
+  const width = new Map();
+  // every cluster drawn as a circle; subcluster labels are a little smaller
+  gHulls.selectAll('g.cl').each(function(c){
+    if (hasKids(c)) return;
+    const g = d3.select(this), f = c.parent ? 0.92 : 1;
+    const sub = g.select('.cl-sub').attr('font-size', fs2 * f).attr('x', 0).attr('y', -c.r - 0.55 * fs2);
+    const name = g.select('.cl-name').attr('font-size', fs * f).attr('x', 0).attr('y', -c.r - 0.55 * fs2 - fs2 - 0.25 * fs);
+    let w = 0; try { w = Math.max(name.node().getComputedTextLength(), sub.node().getComputedTextLength()); } catch (err){ w = 0; }
+    width.set(c.id, w || 0.56 * fs * f * c.label.length);
+  });
+  // a theme with subclusters: one frame round its own entries and its subclusters, with the theme's label on top
+  gHulls.selectAll('g.cl').each(function(c){
+    if (!hasKids(c)){ c.frame = null; return; }
+    const g = d3.select(this);
+    const core = g.select('.cl-core').attr('font-size', fs2 * 0.92).attr('x', 0).attr('y', -c.r - 0.55 * fs2);
+    let cw = 0; try { cw = core.node().getComputedTextLength(); } catch (err){ cw = 0; }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    family(c).forEach(m => {
+      const half = Math.max(m.r, (m === c ? (cw || 12 * fs2) : (width.get(m.id) || 0)) / 2);
+      x0 = Math.min(x0, m.x - half); x1 = Math.max(x1, m.x + half);
+      y0 = Math.min(y0, m.y - m.r - (m === c ? 1.7 * fs2 : block)); y1 = Math.max(y1, m.y + m.r);
+    });
+    const pad = 14; x0 -= pad; x1 += pad; y0 -= 0.5 * pad; y1 += pad;
+    c.frame = {x0:x0, y0:y0, x1:x1, y1:y1};
+    g.select('rect.frame').attr('x', x0 - c.x).attr('y', y0 - c.y).attr('width', x1 - x0).attr('height', y1 - y0);
+    const cx = (x0 + x1) / 2 - c.x, top = y0 - c.y;
+    g.select('.cl-sub').attr('font-size', fs2).attr('x', cx).attr('y', top - 0.55 * fs2);
+    g.select('.cl-name').attr('font-size', fs).attr('x', cx).attr('y', top - 0.55 * fs2 - fs2 - 0.25 * fs);
+  });
+  gBand.select('.band-label').attr('font-size', Math.max(8, Math.min(20, 10.5 / zoomK)));
+}
+function bounds(){
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  clusters.forEach(c => {
+    // inside a theme's frame the labels are wider than the circles and the theme's own label sits above the frame
+    const fam = !!c.parent || hasKids(c), side = fam ? Math.max(c.r + 60, 150) : c.r + 60;
+    x0 = Math.min(x0, c.x - side); x1 = Math.max(x1, c.x + side); y0 = Math.min(y0, c.y - c.r - (fam ? 128 : 62)); y1 = Math.max(y1, c.y + c.r + (fam ? 30 : 16));
+  });
+  return [x0, y0, x1, y1];
+}
+function fit(animate){
+  const box = svg.node().getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const b = bounds(), w = b[2] - b[0], h = b[3] - b[1];
+  const availW = Math.max(200, box.width - 52);      // keep clear of the zoom buttons on the right
+  const k = Math.min(availW / w, box.height / h, 2.2);
+  const t = d3.zoomIdentity.translate((availW - w * k) / 2 - b[0] * k, (box.height - h * k) / 2 - b[1] * k).scale(k);
+  (animate && !reduceMotion ? svg.transition().duration(350) : svg).call(zoom.transform, t);
+  userZoomed = false;
+}
+window.addEventListener('resize', () => { if (!userZoomed) fit(false); });
+$('#zin').addEventListener('click', () => { svg.call(zoom.scaleBy, 1.4); userZoomed = true; });
+$('#zout').addEventListener('click', () => { svg.call(zoom.scaleBy, 1 / 1.4); userZoomed = true; });
+$('#zfit').addEventListener('click', () => fit(true));
+
+/* ================= simulation ================= */
+function layoutClusters(){
+  clusters.forEach(c => { const n = members(c.id).length; c.n = n; c.r = Math.max(34, 14 + 9.5 * Math.sqrt(Math.max(n, 1))); c.x = c.hx; c.y = c.hy; });
+  for (let it = 0; it < 60; it++){
+    let moved = false;
+    for (let a = 0; a < clusters.length; a++) for (let b = a + 1; b < clusters.length; b++){
+      const A = clusters[a], B = clusters[b];
+      let dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || 1;
+      const need = A.r + B.r + 34;
+      if (d < need){ const push = (need - d) / 2; dx /= d; dy /= d; A.x -= dx * push; A.y -= dy * push; B.x += dx * push; B.y += dy * push; moved = true; }
+    }
+    if (!moved) break;
+  }
+}
+function clusterForce(alpha){
+  for (const e of entries){
+    if (e.fx != null) continue;
+    const c = clusterById.get(cur(e)), k = (isKey(e) ? 0.26 : 0.13) * alpha;
+    e.vx += (c.x - e.x) * k; e.vy += (c.y - e.y) * k;
+  }
+}
+function contain(){
+  for (const e of entries){
+    if (e.fx != null) continue;
+    const c = clusterById.get(cur(e)), dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy), max = c.r - e.r - 3;
+    if (d > max && d > 0){ e.x = c.x + dx / d * max; e.y = c.y + dy / d * max; }
+  }
+}
+function seed(){
+  clusters.forEach(c => {
+    const m = members(c.id).sort((a, b) => (isKey(b) - isKey(a)) || (a.i - b.i));
+    m.forEach((e, k) => { const ang = k * 2.39996323, rad = (c.r - 12) * Math.sqrt((k + 0.5) / m.length); e.x = c.x + rad * Math.cos(ang); e.y = c.y + rad * Math.sin(ang); });
+  });
+}
+entries.forEach(e => { e.r = R_NODE; });
+const sim = d3.forceSimulation(entries)
+  .force('link', d3.forceLink(strongLinks).distance(24).strength(l => 0.008 + 0.05 * l.w))
+  .force('collide', d3.forceCollide(e => e.r + 2.2).iterations(2))
+  .force('cluster', clusterForce)
+  .alphaDecay(0.045).velocityDecay(0.4)
+  .on('tick', () => { contain(); draw(); })
+  .stop();
+function settle(n){ sim.alpha(1); for (let i = 0; i < n; i++){ sim.tick(); contain(); } sim.alpha(0); draw(); }
+function reheat(){ if (reduceMotion) settle(160); else sim.alpha(0.7).restart(); }
+
+/* ================= drawing ================= */
+let linkSel = gLinks.selectAll('line'), nodeSel = gNodes.selectAll('g.node'), tetherSel = gTethers.selectAll('line');
+function draw(){
+  nodeSel.attr('transform', e => 'translate(' + e.x.toFixed(1) + ',' + e.y.toFixed(1) + ')');
+  linkSel.attr('x1', l => l.source.x).attr('y1', l => l.source.y).attr('x2', l => l.target.x).attr('y2', l => l.target.y);
+  tetherSel.attr('x1', e => e.x).attr('y1', e => e.y).attr('x2', e => clusterById.get(home(e)).x).attr('y2', e => clusterById.get(home(e)).y);
+  const s = ui.sel && entryById.get(ui.sel);
+  if (s) selring.attr('cx', s.x).attr('cy', s.y).attr('r', s.r + 6.5); else selring.attr('r', 0);
+}
+let dragTarget = null;
+function clusterAt(x, y){
+  let best = null, bd = Infinity;
+  clusters.forEach(c => { const d = Math.hypot(x - c.x, y - c.y); if (d <= c.r + 16 && d < bd){ bd = d; best = c.id; } });
+  if (!best) clusters.forEach(c => { const f = c.frame; if (f && x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) best = c.id; });
+  return best;
+}
+const drag = d3.drag().container(() => view.node()).clickDistance(4)
+  .filter(ev => !ev.button && canWrite())
+  .on('start', (ev, e) => { e.didDrag = false; })
+  .on('drag', (ev, e) => {
+    if (!e.didDrag){ e.didDrag = true; e.dragging = true; hideTip(); if (!reduceMotion) sim.alphaTarget(0.12).restart(); }
+    e.fx = ev.x; e.fy = ev.y; e.x = ev.x; e.y = ev.y;
+    const t = clusterAt(ev.x, ev.y);
+    if (t !== dragTarget){ dragTarget = t; gHulls.selectAll('circle.hull,rect.frame').classed('target', c => c.id === t && t !== cur(e)); }
+    if (reduceMotion) draw();
+  })
+  .on('end', (ev, e) => {
+    if (!e.didDrag) return;
+    sim.alphaTarget(0); e.fx = null; e.fy = null; e.dragging = false; e.didDrag = false;
+    const t = dragTarget; dragTarget = null;
+    gHulls.selectAll('circle.hull,rect.frame').classed('target', false);
+    if (t && t !== cur(e)) moveEntry(e, t); else reheat();
+  });
+
+function matches(e){
+  if (!ui.issues.has(e.issue) || !ui.cats.has(e.c)) return false;
+  if (ui.q && e.hay.indexOf(ui.q) < 0) return false;
+  if (ui.flagOnly && !e.sug) return false;
+  if (ui.firstPassOnly && (e.b !== 'F' || isMoved(e))) return false;
+  return true;
+}
+function renderMap(){
+  // clusters
+  const cl = gHulls.selectAll('g.cl').data(clusters, c => c.id);
+  cl.exit().remove();
+  const clEnter = cl.enter().append('g').attr('class','cl');
+  clEnter.append('rect').attr('class','frame').attr('rx', 22);
+  clEnter.append('circle').attr('class','hull');
+  clEnter.append('text').attr('class','cl-name').on('click', (ev, c) => { ev.stopPropagation(); pickCluster(c.id); });
+  clEnter.append('text').attr('class','cl-sub');
+  clEnter.append('text').attr('class','cl-core');
+  const clAll = clEnter.merge(cl).attr('transform', c => 'translate(' + c.x + ',' + c.y + ')')
+    .attr('data-id', c => c.id).attr('data-parent', c => c.parent || null).classed('subcl', c => !!c.parent);
+  clAll.select('rect.frame').attr('display', c => hasKids(c) ? null : 'none')
+    .classed('picked', c => ui.tab === 'cluster' && ui.selCluster === c.id);
+  clAll.select('circle.hull').attr('r', c => hasKids(c) ? 0 : c.r)
+    .classed('soft', c => c.kind === 'reserve' || c.kind === 'pool' || c.kind === 'custom')
+    .classed('picked', c => ui.tab === 'cluster' && ui.selCluster === c.id);
+  clAll.select('.cl-name').text(c => c.label);
+  clAll.select('.cl-sub').text(c => {
+    const m = hasKids(c) ? familyMembers(c) : members(c.id), k = m.filter(isKey).length;
+    return m.length + (m.length === 1 ? ' entry' : ' entries') + (isTheme(c) || k ? ' · ' + k + ' key' : '');
+  });
+  clAll.select('.cl-core').text(c => hasKids(c) ? members(c.id).length + ' outside the subclusters' : '');
+  sizeLabels();
+
+  // nodes
+  entries.forEach(e => { if (e.fresh){ const c = clusterById.get(cur(e)); e.x = c.x + (Math.random() - 0.5) * 24; e.y = c.y + (Math.random() - 0.5) * 24; e.vx = e.vy = 0; e.fresh = false; } });
+  const nd = gNodes.selectAll('g.node').data(entries, e => e.id);
+  nd.exit().remove();
+  const ndEnter = nd.enter().append('g');
+  ndEnter.append('circle').attr('class','moved');
+  ndEnter.append('path').attr('class','mark');
+  ndEnter.append('circle').attr('class','hit').attr('r', 12);
+  ndEnter.on('click', (ev, e) => { ev.stopPropagation(); pickEntry(e.id, false); })
+    .on('pointerenter', (ev, e) => { if (!e.dragging) showTip(ev, e); })
+    .on('pointermove', (ev, e) => { if (!e.dragging) moveTip(ev); })
+    .on('pointerleave', hideTip)
+    .call(drag);
+  nodeSel = ndEnter.merge(nd).attr('class', e => 'node ' + CATS[e.c].fam);
+  nodeSel.each(e => { e.r = isKey(e) ? R_KEY : R_NODE; });
+  nodeSel.classed('key', isKey).classed('is-moved', isMoved).classed('dim', e => !matches(e)).classed('movable', canWrite);
+  nodeSel.select('path.mark').attr('d', e => symbolPath(e.c, e.r));
+  nodeSel.select('circle.moved').attr('r', e => e.r + 3.6);
+  sim.force('collide').radius(e => e.r + 2.2);
+
+  // tethers back to the starting cluster
+  const moved = entries.filter(isMoved);
+  const th = gTethers.selectAll('line').data(moved, e => e.id);
+  th.exit().remove();
+  tetherSel = th.enter().append('line').attr('class','tether').merge(th);
+
+  // links
+  let shown = [];
+  if (ui.linkMode !== 'none') shown = strongLinks.filter(l => ui.linkMode === 'all' || cur(l.source) !== cur(l.target));
+  const sel = ui.sel && entryById.get(ui.sel);
+  if (sel){
+    const have = new Set(shown);
+    nb[sel.i].slice(0, 8).forEach(n => {
+      const a = Math.min(sel.i, n.j), b = Math.max(sel.i, n.j);
+      const l = strongSet.get(a + '-' + b) || {source:entries[a], target:entries[b], w:n.w, reply:n.t === 1};
+      if (!have.has(l)){ shown.push(l); have.add(l); }
+    });
+  }
+  const lk = gLinks.selectAll('line').data(shown, l => l.source.id + '~' + l.target.id);
+  lk.exit().remove();
+  linkSel = lk.enter().append('line').merge(lk)
+    .attr('class', l => 'link' + (cur(l.source) !== cur(l.target) ? ' cross' : '') + (l.reply ? ' reply' : '') +
+      (sel && (l.source === sel || l.target === sel) ? ' hot' : ''))
+    .style('display', l => (matches(l.source) && matches(l.target)) || (sel && (l.source === sel || l.target === sel)) ? null : 'none');
+  draw();
+}
+
+/* ---------- tooltip ---------- */
+const tip = $('#tip');
+function showTip(ev, e){
+  tip.replaceChildren(el('b', {text:e.t}), el('span', {text:[e.a, e.s].filter(Boolean).join(' · ')}));
+  tip.hidden = false; moveTip(ev);
+}
+function moveTip(ev){
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+}
+function hideTip(){ tip.hidden = true; }
+
+/* ================= actions ================= */
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function mutate(e, fn, histItem){
+  const prev = overrides.get(e.id);
+  const o = prev ? clone(prev) : {c:null, k:null, note:'', hist:[]};
+  if (!Array.isArray(o.hist)) o.hist = [];
+  fn(o);
+  if (o.c === home(e)) o.c = null;
+  if (o.k === !!e.key) o.k = null;
+  o.by = myId || 'me'; o.at = new Date().toISOString(); delete o.local;
+  if (histItem){ o.hist.push(Object.assign({by:o.by, at:o.at}, histItem)); o.hist = o.hist.slice(-12); }
+  commit('changes', e.id, (o.c == null && o.k == null && !o.note) ? null : o);
+}
+function moveEntry(e, to){
+  if (!canWrite()) return;
+  const from = cur(e); if (from === to) return;
+  mutate(e, o => { o.c = to; }, {f:from, t:to});
+  ui.sel = e.id; setTab('entry');
+  renderAll(true);
+  toast('Moved to ' + clusterById.get(to).label + '.');
+}
+function toggleKey(e){
+  if (!canWrite()) return;
+  const was = isKey(e);
+  mutate(e, o => { o.k = !was; }, {k:!was});
+  renderAll(true);
+}
+function saveNote(e, text){
+  if (!canWrite()) return;
+  mutate(e, o => { o.note = String(text || '').trim().slice(0, 500); });
+  renderAll(false); toast('Note saved.');
+}
+function resetEntry(e){
+  if (!canWrite()) return;
+  commit('changes', e.id, null);
+  renderAll(true); toast('Back to its starting cluster.');
+}
+function addCluster(name){
+  name = String(name || '').trim().slice(0, 60);
+  if (!name || !canWrite()) return;
+  const id = 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  commit('clusters', id, {name:name, by:myId || 'me', at:new Date().toISOString()});
+  ui.addOpen = false; rebuildClusters(); ui.selCluster = id; setTab('cluster');
+  renderAll(true); if (!userZoomed) fit(true);
+  toast('Cluster added. Drag entries into it.');
+}
+function removeCluster(id){
+  if (!canWrite() || members(id).length) return;
+  commit('clusters', id, null);
+  rebuildClusters(); ui.selCluster = null; setTab('over'); renderAll(true); if (!userZoomed) fit(true);
+}
+function openForm(kind, id){ ui.form = {kind:kind, id:id || null, key:kind + ':' + (id || '') + ':' + Date.now()}; setTab('entry'); renderAll(false); }
+function closeForm(){ ui.form = null; renderAll(false); }
+function removeEntry(e){
+  if (!e.added) return;
+  commit('entries', e.id, null);
+  if (overrides.has(e.id) || remoteOverrides.has(e.id)) commit('changes', e.id, null);
+  ui.form = null; ui.sel = null; setTab('over'); renderAll(true); toast('Entry removed from the map.');
+}
+function restoreDetails(e){
+  commit('entries', e.id, null); ui.form = null; renderAll(false); toast('Original details restored.');
+}
+function pickEntry(id, pan){
+  ui.sel = id; ui.form = null; setTab('entry'); renderAll(false);
+  const e = entryById.get(id);
+  if (pan && e){
+    const t = d3.zoomTransform(svg.node()), box = svg.node().getBoundingClientRect(), sx = t.applyX(e.x), sy = t.applyY(e.y);
+    if (sx < 40 || sy < 40 || sx > box.width - 40 || sy > box.height - 40){
+      (reduceMotion ? svg : svg.transition().duration(300)).call(zoom.translateTo, e.x, e.y); userZoomed = true;
+    }
+  }
+}
+function pickCluster(id){ ui.selCluster = id; setTab('cluster'); renderAll(false); }
+
+/* ================= saving =================
+   remote  = what the shared store holds (other people's changes and, once written, mine)
+   layer   = my changes that are not in the store: being written (shared mode) or kept in this browser (local mode) */
+const layer = new Map();       // "changes/<id>" or "clusters/<id>" -> body | false (false = undo)
+const chains = new Map();
+let localWhy = 'nostore';
+const LS_KEY = 'yearly-review-map-layer-v1';
+function applyExtras(ex){
+  extra.clear(); ex.forEach((v, k) => extra.set(k, v));
+  // digest entries: original details first, then any edit made on the map
+  for (let i = 0; i < BASE_N; i++){
+    const e = entries[i], x = extra.get(e.id);
+    DETAIL.forEach(f => { if (e.orig[f] === undefined) delete e[f]; else e[f] = e.orig[f]; });
+    e.edited = !!x;
+    if (x){
+      e.t = x.t; e.a = x.a; e.s = x.s; e.d = x.d; e.c = x.c; e.k = x.k.slice();
+      if (x.u) e.u = x.u; else delete e.u;
+      if (x.n) e.n = x.n; else delete e.n;
+      e.by = x.by; e.at = x.at;
+    }
+    setHay(e);
+  }
+  // entries added on the map, oldest first
+  entries.length = BASE_N;
+  const keep = new Set();
+  Array.from(extra.entries()).filter(kv => !baseIds.has(kv[0]))
+    .sort((a, b) => String(a[1].at).localeCompare(String(b[1].at)) || a[0].localeCompare(b[0]))
+    .forEach(kv => {
+      const id = kv[0], x = kv[1]; keep.add(id);
+      let e = addedNodes.get(id);
+      if (!e){ e = {id:id, added:true, b:'A', r:R_NODE, fresh:true}; addedNodes.set(id, e); }
+      e.t = x.t; e.a = x.a; e.s = x.s; e.d = x.d; e.c = x.c; e.k = x.k.slice(); e.th = x.th || 'UN'; e.issue = x.issue || '8'; e.by = x.by; e.at = x.at;
+      if (x.u) e.u = x.u; else delete e.u;
+      if (x.n) e.n = x.n; else delete e.n;
+      e.i = entries.length; entries.push(e); setHay(e);
+    });
+  Array.from(addedNodes.keys()).forEach(id => { if (!keep.has(id)) addedNodes.delete(id); });
+  entryById.clear(); entries.forEach(e => entryById.set(e.id, e));
+  relink();
+}
+function relink(){
+  addedKeys.forEach(k => strongSet.delete(k)); addedKeys.length = 0;
+  nb = nbBase.map(a => a.slice());
+  const addedStrong = [];
+  if (entries.length > BASE_N){
+    if (!corpus) buildCorpus();
+    for (let i = BASE_N; i < entries.length; i++) nb.push([]);
+    for (let i = BASE_N; i < entries.length; i++){
+      const v = vectorOf(entries[i]), sims = [];
+      for (let j = 0; j < i; j++){ const w = cosine(v, vectorOf(entries[j])); if (w >= 0.08) sims.push({j:j, w:Math.round(w * 1000) / 1000, t:0}); }
+      sims.sort((a, b) => b.w - a.w);
+      sims.slice(0, 12).forEach(n => { nb[i].push(n); nb[n.j].push({j:i, w:n.w, t:0}); });
+    }
+    nb.forEach(a => a.sort((x, y) => y.w - x.w));
+    for (let i = BASE_N; i < entries.length; i++) nb[i].slice(0, 3).forEach(n => {
+      const a = Math.min(i, n.j), b = Math.max(i, n.j), key = a + '-' + b;
+      if (!strongSet.has(key)){ const l = {source:entries[a], target:entries[b], w:n.w, reply:false}; strongSet.set(key, l); addedKeys.push(key); addedStrong.push(l); }
+    });
+  }
+  strongLinks = baseStrong.concat(addedStrong);
+  sim.nodes(entries); sim.force('link').links(strongLinks);
+}
+function suggestFor(title, kws, skipId){
+  if (!corpus) buildCorpus();
+  const v = corpus.vec(counts(docText(title, kws))), sims = [];
+  entries.forEach(x => { if (x.id === skipId) return; const w = cosine(v, vectorOf(x)); if (w >= 0.08) sims.push({c:cur(x), w:w}); });
+  sims.sort((a, b) => b.w - a.w);
+  const per = new Map();
+  sims.slice(0, 12).forEach(n => { const a = per.get(n.c) || []; if (a.length < 3) a.push(n.w); per.set(n.c, a); });
+  let best = null, bv = 0;
+  per.forEach((a, c) => { const sum = a.reduce((x, y) => x + y, 0); if (c !== 'UN' && sum > bv){ bv = sum; best = c; } });
+  return bv >= 0.45 ? best : null;
+}
+function compose(){
+  const ov = new Map(remoteOverrides), cu = new Map(remoteCustom), ex = new Map(remoteExtra);
+  layer.forEach((body, path) => {
+    const cut = path.indexOf('/'), coll = path.slice(0, cut), id = path.slice(cut + 1), m = coll === 'changes' ? ov : coll === 'clusters' ? cu : ex;
+    if (body) m.set(id, body); else m.delete(id);
+  });
+  applyExtras(ex);
+  overrides.clear(); ov.forEach((v, k) => { if (entryById.has(k)) overrides.set(k, v); });
+  custom.clear(); cu.forEach((v, k) => custom.set(k, v));
+  rebuildClusters();
+}
+function wire(body){
+  const id = x => (x === 'me' ? (myId || null) : (x || null));
+  if (body.name != null) return {name:body.name, by:id(body.by), at:body.at};
+  if (body.t != null){
+    const out = {t:body.t, a:body.a || '', s:body.s || '', d:body.d || '', c:body.c, u:body.u || '', k:(body.k || []).slice(), n:body.n || '', by:id(body.by), at:body.at};
+    if (body.th != null) out.th = body.th;
+    if (body.issue != null) out.issue = body.issue;
+    return out;
+  }
+  return {c:body.c || null, k:typeof body.k === 'boolean' ? body.k : null, note:body.note || '', by:id(body.by), at:body.at,
+          hist:(body.hist || []).map(h => ({by:id(h.by), at:h.at, f:h.f || null, t:h.t || null, k:typeof h.k === 'boolean' ? h.k : null}))};
+}
+function persistLocal(){
+  if (mode !== 'local') return;
+  try { localStorage.setItem(LS_KEY, JSON.stringify(Array.from(layer.entries()))); } catch (err){ /* storage may be unavailable */ }
+}
+function loadLocal(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    if (Array.isArray(raw)) raw.forEach(kv => {
+      if (!Array.isArray(kv) || typeof kv[0] !== 'string' || layer.has(kv[0])) return;
+      const coll = kv[0].slice(0, kv[0].indexOf('/'));
+      if (kv[1] === false){ layer.set(kv[0], false); return; }
+      const body = coll === 'changes' ? cleanChange(kv[1]) : coll === 'entries' ? cleanEntry(kv[1])
+        : (kv[1] && str(kv[1].name, 60) ? {name:str(kv[1].name, 60), by:str(kv[1].by, 80), at:str(kv[1].at, 40) || ''} : null);
+      if (body) layer.set(kv[0], body);
+    });
+  } catch (err){ /* nothing stored */ }
+}
+function markLocal(){ layer.forEach(body => { if (body) body.local = true; }); }
+function commit(coll, id, body){
+  const path = coll + '/' + id;
+  const mine = body ? clone(body) : false;
+  if (mine && mode === 'local') mine.local = true;
+  layer.set(path, mine);
+  // an undo of something the store does not hold needs no marker
+  if (!mine && mode !== 'shared' && !(coll === 'changes' ? remoteOverrides : coll === 'clusters' ? remoteCustom : remoteExtra).has(id)) layer.delete(path);
+  compose();
+  if (mode === 'local'){ persistLocal(); return; }
+  if (mode === 'shared' && db) send(path, mine);
+}
+function send(path, mine){
+  const cut = path.indexOf('/'), ref = db.collection(path.slice(0, cut)).doc(path.slice(cut + 1));
+  const run = async () => {
+    if (mode !== 'shared' || layer.get(path) !== mine) return;   // no longer saving, or a newer change is queued behind this one
+    const write = () => mine ? ref.set(wire(mine)) : ref.delete();
+    try {
+      try { await write(); }
+      catch (err){
+        if (!err || err.code !== 'unavailable') throw err;
+        await new Promise(r => setTimeout(r, 400 + Math.random() * 800));
+        await write();
+      }
+      if (layer.get(path) === mine) layer.delete(path);
+    } catch (err){ writeFailed(err, path); }
+  };
+  const p = (chains.get(path) || Promise.resolve()).then(run, run);
+  chains.set(path, p);
+}
+function writeFailed(err, path){
+  const code = err && err.code;
+  if (path.indexOf('entries/') === 0 && (code === 'invalid_argument' || code === 'not_granted')){
+    layer.delete(path); manage = false; ui.form = null; compose(); renderAll(true);
+    toast('Only Kai and editors of this map can add or edit entries.');
+    return;
+  }
+  if (code === 'quota_exceeded' || code === 'resource_exhausted'){
+    layer.delete(path); compose(); renderAll(true);
+    toast('That change could not be saved (' + code.replace('_', ' ') + '). Try again in a moment.');
+    return;
+  }
+  const viewOnly = code === 'invalid_argument' || code === 'not_granted';
+  goLocal(viewOnly ? 'viewonly' : 'lost');
+  toast(viewOnly ? 'Your access is view-only, so your changes stay in this browser. Use Copy changes to send them to Kai.'
+                 : 'The connection to saved changes was lost. Your changes now stay in this browser.');
+}
+function goLocal(why){
+  localWhy = why; setMode('local');
+  if (why === 'nostore') manage = true; else if (why === 'viewonly') manage = false;
+  loadLocal(); markLocal(); persistLocal();
+  compose(); renderAll(true);
+}
+function clearLocal(){
+  layer.clear(); try { localStorage.removeItem(LS_KEY); } catch (err){ /* ignore */ }
+  compose(); renderAll(true); toast('Your unsaved changes were cleared.');
+}
+function str(v, max){ return typeof v === 'string' ? v.slice(0, max) : null; }
+function cleanEntry(d){
+  if (!d || typeof d !== 'object') return null;
+  const t = str(d.t, 400); if (!t || !t.trim()) return null;
+  const u = str(d.u, 600);
+  const o = {t:t, a:str(d.a, 400) || '', s:str(d.s, 300) || '', d:str(d.d, 40) || '', c:CATS[d.c] ? d.c : 'OD',
+    u:u && /^https?:\/\//i.test(u) ? u : '', k:[], n:str(d.n, 500) || '', by:str(d.by, 80), at:str(d.at, 40) || ''};
+  if (Array.isArray(d.k)) d.k.slice(0, 8).forEach(x => { const w = str(x, 80); if (w && w.trim()) o.k.push(w.trim()); });
+  const th = str(d.th, 40); if (th) o.th = th;
+  const issue = str(d.issue, 2); if (issue && /^\d{1,2}$/.test(issue)) o.issue = issue;
+  return o;
+}
+function cleanChange(d){
+  if (!d || typeof d !== 'object') return null;
+  const o = {c:str(d.c, 40), k:typeof d.k === 'boolean' ? d.k : null, note:str(d.note, 500) || '', by:str(d.by, 80), at:str(d.at, 40) || '', hist:[]};
+  if (Array.isArray(d.hist)) d.hist.slice(-12).forEach(h => {
+    if (h && typeof h === 'object') o.hist.push({by:str(h.by, 80), at:str(h.at, 40) || '', f:str(h.f, 40), t:str(h.t, 40), k:typeof h.k === 'boolean' ? h.k : null});
+  });
+  return (o.c == null && o.k == null && !o.note) ? null : o;
+}
+function setMode(m){
+  mode = m;
+  const s = $('#status'); s.dataset.mode = m;
+  const view = m === 'local' && localWhy === 'viewonly';
+  s.textContent = m === 'connecting' ? 'Connecting…' : m === 'shared' ? 'Changes are saved for everyone'
+    : view ? 'View-only access · kept in this browser' : 'Not shared · kept in this browser';
+  s.title = m === 'connecting' ? 'Checking whether changes can be saved.'
+    : m === 'shared' ? 'Every move is saved with your name. Kai and the other reviewers see it.'
+    : 'Nobody else sees what you change here. Use Copy changes under Changes to send your list to Kai.';
+}
+function setNotice(msg){ const n = $('#notice'); n.textContent = msg || ''; n.hidden = !msg; }
+function subscribe(){
+  const timer = setTimeout(() => setNotice('Saved changes cannot be reached yet. What you see may be out of date.'), 10000);
+  const done = () => { clearTimeout(timer); setNotice(''); };
+  const lost = () => { done(); if (mode !== 'local') goLocal('lost'); };
+  db.collection('changes').onSnapshot(snap => {
+    if (!snap.metadata.fromCache) done();
+    const next = new Map();
+    snap.docs.forEach(doc => { const o = cleanChange(doc.data()); if (o) next.set(doc.id, o); });
+    remoteOverrides = next; compose(); renderAll(true);
+  }, lost);
+  db.collection('entries').onSnapshot(snap => {
+    const next = new Map();
+    snap.docs.forEach(doc => { if (!baseIds.has(doc.id) && !/^N[a-z0-9]{4,24}$/.test(doc.id)) return; const o = cleanEntry(doc.data()); if (o) next.set(doc.id, o); });
+    remoteExtra = next; compose(); renderAll(true);
+  }, lost);
+  db.collection('clusters').onSnapshot(snap => {
+    const next = new Map();
+    snap.docs.forEach(doc => { const d = doc.data(); const name = d && str(d.name, 60);
+      if (name && /^X[a-z0-9]{4,24}$/.test(doc.id)) next.set(doc.id, {name:name, by:str(d.by, 80), at:str(d.at, 40) || ''}); });
+    remoteCustom = next; compose(); renderAll(true); if (!userZoomed) fit(false);
+  }, lost);
+}
+async function connect(){
+  if (!window.claude || typeof window.claude.use !== 'function'){ goLocal('nostore'); return; }
+  try { const got = await Promise.all([window.claude.use('db'), window.claude.use('user')]); db = got[0]; user = got[1]; }
+  catch (err){ db = null; }
+  if (user){ try { myId = await user.id(); } catch (err){ myId = null; } }
+  if (!db){ goLocal('nostore'); return; }
+  let may = null;
+  if (user){ try { may = await user.can('data.write'); } catch (err){ may = null; } }
+  if (user){ try { manage = !!(await user.canEdit()); } catch (err){ manage = false; } } else manage = true;
+  if (may === false){ goLocal('viewonly'); }
+  else {
+    setMode('shared');
+    layer.forEach((body, path) => send(path, body));   // anything done while connecting is written now
+  }
+  subscribe(); renderAll(false);
+}
+function who(id){ if (id === 'me' || (id && id === myId)) return 'You'; return (id && names[id]) || 'Someone'; }
+async function resolveNames(){
+  if (!user) return;
+  const ids = new Set();
+  overrides.forEach(o => { if (o.by) ids.add(o.by); (o.hist || []).forEach(h => h.by && ids.add(h.by)); });
+  custom.forEach(c => c.by && ids.add(c.by));
+  extra.forEach(x => x.by && ids.add(x.by));
+  const need = Array.from(ids).filter(id => id !== myId && id !== 'me');
+  if (!need.length) return;
+  try {
+    const ps = await user.profiles(need); let changed = false;
+    need.forEach(id => { const n = ps[id] && ps[id].name; if (n && names[id] !== n){ names[id] = n; changed = true; } });
+    if (changed) document.querySelectorAll('[data-uid]').forEach(el2 => { el2.textContent = who(el2.dataset.uid); });
+  } catch (err){ /* names stay generic */ }
+}
+function whoSpan(id){ return el('span', {'data-uid':id || '', text:who(id)}); }
+function when(at){ const d = new Date(at); return isNaN(d) ? '' : d.toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}); }
+
+/* ================= panel ================= */
+function setTab(t){
+  ui.tab = t;
+  ['over','entry','cluster','changes'].forEach(k => { $('#tab-' + k).setAttribute('aria-selected', k === t); $('#pane-' + k).hidden = k !== t; });
+}
+['over','entry','cluster','changes'].forEach(k => $('#tab-' + k).addEventListener('click', () => { setTab(k); renderAll(false); }));
+function label(cid){ const c = clusterById.get(cid); return c ? c.label : 'a removed cluster'; }
+function entryButton(e){ return el('button', {class:'linkbtn', text:e.t, onclick:() => pickEntry(e.id, true)}); }
+function shortAuthors(e){ const a = e.a.split(';').map(s => s.trim()).filter(Boolean); return a.length > 2 ? a[0] + ' et al.' : a.join(' & '); }
+
+function renderOverview(){
+  const p = $('#pane-over'); p.replaceChildren();
+  p.append(
+    el('div', null,
+      el('h2', {text:'How the review is grouped'}),
+      el('p', {class:'muted', text:entries.length + ' entries, each drawn once in its starting cluster.' + (entries.length > BASE_N ? ' ' + (entries.length - BASE_N) + ' were added on the map.' : '')})),
+    el('ol', {class:'steps'},
+      el('li', {text:'Click an entry to read what it is and where its closest neighbours sit.'}),
+      el('li', {text:'Drag it into another cluster, or pick the cluster under Entry, to propose a move.'}),
+      el('li', {text:'Every move is listed under Changes with the name of the person who made it.'}))
+  );
+  const tb = el('tbody');
+  let lastGroup = '';
+  clusters.forEach(c => {
+    const fam = hasKids(c), m = fam ? familyMembers(c) : members(c.id), k = m.filter(isKey).length;
+    const top = c.parent ? clusterById.get(c.parent) : c;
+    const group = isTheme(top) ? 'theme' : 'rest';
+    const cls = [group !== lastGroup && lastGroup ? 'sep' : '', c.parent ? 'subrow' : ''].filter(Boolean).join(' ');
+    const tr = el('tr', {class:cls || null},
+      el('td', null, el('button', {class:'linkbtn', text:c.label, onclick:() => pickCluster(c.id)}), ' ',
+        c.parent ? null : el('span', {class:'tag' + (c.kind === 'kai' ? ' kai' : ''), text:KIND[c.kind]})),
+      el('td', {class:'num', text:String(m.length)}),
+      el('td', {class:'num', text:(fam || c.parent) ? String(k) : (isTheme(c) || k) ? k + ' of 5' : '–'}));
+    lastGroup = group; tb.append(tr);
+    if (fam){
+      const own = members(c.id);
+      tb.append(el('tr', {class:'subrow'},
+        el('td', null, el('button', {class:'linkbtn', text:'Outside the subclusters', onclick:() => pickCluster(c.id)})),
+        el('td', {class:'num', text:String(own.length)}),
+        el('td', {class:'num', text:String(own.filter(isKey).length)})));
+    }
+  });
+  p.append(el('table', {class:'cl'},
+    el('thead', null, el('tr', null, el('th', {text:'Cluster'}), el('th', {class:'num', text:'Entries'}), el('th', {class:'num', text:'Key'}))), tb));
+  if (ui.addOpen) p.append(addForm());
+}
+function addForm(){
+  const input = el('input', {type:'text', id:'newname', maxlength:'60', placeholder:'Name of the new cluster'});
+  const form = el('form', {class:'box', onsubmit:ev => { ev.preventDefault(); addCluster(input.value); }},
+    el('h3', {text:'New cluster'}),
+    el('label', {for:'newname', class:'small muted', text:'It appears below the proposed and reserve themes. Drag entries into it.'}),
+    input,
+    el('div', {class:'rowf'}, el('button', {class:'btn primary', type:'submit', text:'Add cluster'}),
+      el('button', {class:'btn', type:'button', text:'Cancel', onclick:() => { ui.addOpen = false; renderAll(false); }})));
+  setTimeout(() => input.focus(), 0);
+  return form;
+}
+function field(label, control){ return el('label', null, label, control); }
+function renderForm(p){
+  const f = ui.form, e = f.id ? entryById.get(f.id) : null;
+  if (f.kind === 'edit' && !e){ ui.form = null; return false; }
+  if (p.dataset.form === f.key) return true;            // already open: leave what is being typed alone
+  p.replaceChildren(); p.dataset.form = f.key;
+  const isAdd = f.kind === 'add', placed = isAdd || e.added;
+  const v = e || {t:'', a:'', s:'', d:'', c:'LR', k:[], u:'', n:'', th:'UN', issue:'8'};
+  const inp = (id, value, ph, max) => { const n = el('input', {type:'text', id:id, maxlength:String(max), placeholder:ph || null}); n.value = value || ''; return n; };
+  const title = el('textarea', {id:'f-title', maxlength:'400', rows:'3', required:true}); title.value = v.t || '';
+  const kind = el('select', {id:'f-kind'}); CAT_ORDER.forEach(k => kind.append(el('option', {value:k, selected:k === v.c, text:CATS[k].one})));
+  const issue = el('select', {id:'f-issue'}); ['5','6','7','8'].forEach(n => issue.append(el('option', {value:n, selected:n === String(v.issue), text:'No. ' + n + ' · ' + ISSUE_SPAN[n]})));
+  const cluster = el('select', {id:'f-cluster'});
+  clusters.forEach(x => cluster.append(el('option', {value:x.id, selected:x.id === (e ? home(e) : 'UN'), text:x.label})));
+  const kw = inp('f-kw', (v.k || []).join('; '), 'Up to five, separated by semicolons', 400);
+  const note = el('textarea', {id:'f-note', maxlength:'500', rows:'2'}); note.value = v.n || '';
+  const err = el('div', {class:'err', id:'f-err', role:'alert', hidden:true});
+  const hint = el('div', {class:'hint', id:'f-hint'});
+  let timer = 0;
+  const refreshHint = () => {
+    const kws = kw.value.split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
+    const best = title.value.trim() ? suggestFor(title.value, kws, e ? e.id : null) : null;
+    hint.replaceChildren();
+    if (!best){ hint.append('Type the title and keywords to see which cluster its closest entries sit in.'); return; }
+    hint.append('Closest entries sit in ' + label(best) + '.');
+    if (cluster.value !== best) hint.append(el('button', {class:'btn small', type:'button', text:'Use it', onclick:() => { cluster.value = best; refreshHint(); }}));
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(refreshHint, 250); };
+  if (placed){ title.addEventListener('input', later); kw.addEventListener('input', later); cluster.addEventListener('change', refreshHint); }
+  const form = el('form', {class:'form', novalidate:true, onsubmit:ev => {
+    ev.preventDefault();
+    const t = title.value.trim(), link = $('#f-link').value.trim();
+    const msg = !t ? 'Give the entry a title.' : (link && !/^https?:\/\//i.test(link)) ? 'The link should start with https://' : '';
+    if (msg){ err.textContent = msg; err.hidden = false; return; }
+    const body = {t:t.slice(0, 400), a:$('#f-authors').value.trim(), s:$('#f-venue').value.trim(), d:$('#f-date').value.trim(), c:kind.value, u:link,
+      k:kw.value.split(/[;\n]+/).map(x => x.trim()).filter(Boolean).slice(0, 8), n:note.value.trim(), by:myId || 'me', at:new Date().toISOString()};
+    let id = f.id;
+    if (isAdd) id = 'N' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    if (placed){ body.th = cluster.value; body.issue = issue.value; }
+    commit('entries', id, body);
+    ui.form = null; ui.sel = id; renderAll(true);
+    toast(isAdd ? 'Entry added to ' + label(body.th) + '.' : 'Details saved.');
+  }},
+    el('h2', {text:isAdd ? 'Add an entry' : 'Edit details'}),
+    isAdd ? el('p', {class:'small muted', text:'For a handful of entries. For a whole issue, send Claude the issue table and the map is rebuilt with it.'}) : null,
+    err,
+    field('Title', title),
+    field('Authors, separated by semicolons', inp('f-authors', v.a, 'First Author; Second Author', 400)),
+    field('Venue or publisher', inp('f-venue', v.s, '', 300)),
+    el('div', {class:'two'},
+      field('Date', inp('f-date', v.d, '2026-10-14 or 2026-10', 40)),
+      field('Kind of publication', kind)),
+    field('Link', inp('f-link', v.u, 'https://', 600)),
+    field('Keywords', kw),
+    placed ? el('div', {class:'two'}, field('Issue', issue), field('Starting cluster', cluster)) : null,
+    placed ? hint : null,
+    field('Note for the reviewers (optional)', note),
+    el('div', {class:'rowf'},
+      el('button', {class:'btn primary', type:'submit', text:isAdd ? 'Add to the map' : 'Save details'}),
+      el('button', {class:'btn', type:'button', text:'Cancel', onclick:closeForm})),
+    (!isAdd && e.added) ? el('div', {class:'rowf'}, el('button', {class:'btn small', type:'button', text:'Remove this entry from the map', onclick:() => removeEntry(e)})) : null,
+    (!isAdd && e.edited) ? el('div', {class:'rowf'}, el('button', {class:'btn small', type:'button', text:'Restore the original details', onclick:() => restoreDetails(e)})) : null);
+  p.append(form);
+  if (placed) refreshHint();
+  setTimeout(() => title.focus(), 0);
+  return true;
+}
+function renderEntry(){
+  const p = $('#pane-entry');
+  if (ui.form && renderForm(p)) return;
+  delete p.dataset.form;
+  p.replaceChildren();
+  const e = ui.sel && entryById.get(ui.sel);
+  if (!e){ p.append(el('p', {class:'muted', text:'Click an entry on the map, or search for one, to see its details and move it.'})); return; }
+  const o = overrides.get(e.id), c = cur(e), key = isKey(e), write = canWrite();
+  p.append(el('div', {class:'meta'},
+    el('span', {class:'lg'}, miniSymbol(e.c), CATS[e.c].one),
+    el('span', {class:'tag', text:'Issue ' + e.issue}), e.d ? el('span', {class:'tag', text:e.d}) : null,
+    e.added ? el('span', {class:'tag added', text:'Added on the map'}) : el('span', {class:'tag', text:e.id}),
+    e.edited ? el('span', {class:'tag added', text:'Details edited'}) : null,
+    key ? el('span', {class:'tag key', text:'Key entry'}) : null,
+    isMoved(e) ? el('span', {class:'tag moved', text:'Moved'}) : null));
+  p.append(el('div', null, el('h2', {text:e.t}),
+    el('p', {text:e.a.replace(/;\s*/g, ', ')}),
+    el('p', {class:'muted', text:e.s}),
+    e.u ? el('p', null, el('a', {class:'ext', href:e.u, target:'_blank', rel:'noopener', text:'Open the source'})) : null,
+    (e.added || e.edited) ? el('p', {class:'small muted'}, e.added ? 'Added by ' : 'Details edited by ', whoSpan(e.by), ' · ' + when(e.at)) : null,
+    manage ? el('div', {class:'rowf'}, el('button', {class:'btn small', text:'Edit details', onclick:() => openForm('edit', e.id)})) : null));
+  p.append(el('div', {class:'kw'}, e.k.map(k => el('span', {text:k}))));
+  if (e.n) p.append(el('div', {class:'box note'}, el('p', {class:'small', text:e.n})));
+
+  // placement
+  const sel = el('select', {id:'moveto', disabled:!write, onchange:ev => moveEntry(e, ev.target.value)});
+  const groups = [['Themes', x => x.kind === 'kai' || x.kind === 'proposed' || x.kind === 'sub'], ['Proposed and reserve themes', x => x.kind === 'reserve'], ['Other', x => x.kind === 'pool' || x.kind === 'custom']];
+  groups.forEach(g => { const og = el('optgroup', {label:g[0]}); clusters.filter(g[1]).forEach(x => og.append(el('option', {value:x.id, selected:x.id === c, text:(x.parent ? '\u00a0\u00a0\u00a0' : '') + x.label}))); if (og.children.length) sel.append(og); });
+  const place = el('div', {class:'box'},
+    el('h3', {text:'Cluster'}),
+    el('div', {class:'rowf'}, el('label', {for:'moveto', class:'sr', text:'Move to cluster'}), sel,
+      el('button', {class:'btn', 'aria-pressed':String(key), disabled:!write, text:key ? 'Key entry ✓' : 'Make key entry', onclick:() => toggleKey(e)})),
+    el('p', {class:'small muted', text:'Starts in ' + label(home(e)) + '. ' + basisText(e) + '.'}),
+    e.also ? el('p', {class:'small muted', text:'Also fits: ' + e.also.map(label).join('; ') + '.'}) : null);
+  if (o && o.hist && o.hist.length){
+    const ul = el('ul', {class:'list'});
+    o.hist.slice().reverse().forEach(h => {
+      const what = h.t ? 'moved it from ' + label(h.f) + ' to ' + label(h.t) : (h.k === true ? 'made it a key entry' : h.k === false ? 'removed it from the key entries' : 'changed it');
+      ul.append(el('li', {class:'small'}, el('span', null, whoSpan(h.by), ' ' + what), el('span', {class:'who', text:when(h.at)})));
+    });
+    place.append(ul);
+  }
+  const ta = el('textarea', {id:'note', maxlength:'500', disabled:!write, placeholder:'Why does it belong there? (optional)'}); ta.value = (o && o.note) || '';
+  place.append(el('label', {for:'note', class:'sr', text:'Note on this entry'}), ta,
+    el('div', {class:'rowf'},
+      el('button', {class:'btn small', disabled:!write, text:'Save note', onclick:() => saveNote(e, ta.value)}),
+      o ? el('button', {class:'btn small', disabled:!write, text:'Undo all changes to this entry', onclick:() => resetEntry(e)}) : null));
+  p.append(place);
+
+  // network
+  const aff = affinity(e), total = aff.reduce((s, x) => s + x.v, 0) || 1;
+  const bar = el('div', {class:'share', role:'img', 'aria-label':'Share of closest entries by cluster'});
+  const keyList = el('div', {class:'sharekey'});
+  aff.slice(0, 5).forEach(x => {
+    bar.append(el('i', {class:x.c === c ? 'cur' : (x.c === e.sug ? 'best' : ''), style:'width:' + (100 * x.v / total).toFixed(1) + '%'}));
+    keyList.append(el('div', null, el('span', {text:label(x.c) + (x.c === c ? ' (here)' : '')}), el('span', {class:'n', text:Math.round(100 * x.v / total) + '%'})));
+  });
+  const net = el('div', {class:'box'}, el('h3', {text:'Where its closest entries sit'}), bar, keyList);
+  if (e.sug) net.append(el('p', {class:'small'}, el('span', {class:'tag flag', text:'Possible misfit'}),
+    ' Its closest entries sit mostly in ' + label(e.sug) + '. Closeness is measured from shared title and keyword terms, so treat it as a prompt to look.'));
+  const ul = el('ul', {class:'list'});
+  nb[e.i].slice(0, 6).forEach(n => { const x = entries[n.j];
+    ul.append(el('li', null, entryButton(x), el('span', {class:'who', text:shortAuthors(x) + ' · ' + label(cur(x)) + (n.t === 1 ? ' · reply or response' : '')}))); });
+  net.append(el('h3', {text:'Closest entries'}), ul);
+  p.append(net);
+}
+function renderCluster(){
+  const p = $('#pane-cluster'); p.replaceChildren();
+  const c = ui.selCluster && clusterById.get(ui.selCluster);
+  if (!c){ p.append(el('p', {class:'muted', text:'Click a cluster name on the map or in the Overview list to see everything in it.'})); return; }
+  const m = members(c.id), keys = m.filter(isKey);
+  const all = hasKids(c) ? familyMembers(c) : m, parent = c.parent && clusterById.get(c.parent);
+  const count = hasKids(c)
+    ? all.length + ' entries in the whole theme, ' + all.filter(isKey).length + ' key. ' + m.length + (m.length === 1 ? ' entry sits' : ' entries sit') +
+      ' outside its subclusters, ' + keys.length + ' key, and ' + (m.length === 1 ? 'is' : 'are') + ' listed below. '
+    : m.length + (m.length === 1 ? ' entry' : ' entries') + ', ' + keys.length + ' key. ';
+  p.append(el('div', null, el('div', {class:'meta'}, el('span', {class:'tag' + (c.kind === 'kai' ? ' kai' : ''), text:KIND[c.kind]})),
+    el('h2', {text:c.name}),
+    el('p', {class:'muted', text:count + (KIND_NOTE[c.kind] || '')})));
+  if (parent) p.append(el('div', {class:'rowf'}, el('button', {class:'btn small', text:'Part of ' + parent.label, onclick:() => pickCluster(parent.id)})));
+  if (hasKids(c)){
+    const subs = el('ul', {class:'list'});
+    c.kids.forEach(k => { const km = members(k.id);
+      subs.append(el('li', null, el('button', {class:'linkbtn', text:k.label, onclick:() => pickCluster(k.id)}),
+        el('span', {class:'who', text:km.length + (km.length === 1 ? ' entry' : ' entries') + ' · ' + km.filter(isKey).length + ' key'}))); });
+    p.append(el('div', {class:'box'}, el('h3', {text:'Subclusters'}), subs));
+  }
+  if (c.note) p.append(el('div', {class:'box note'}, el('p', {class:'small', text:c.note})));
+  if (c.kind === 'custom') p.append(el('div', {class:'rowf'},
+    el('span', {class:'small muted'}, 'Added by ', whoSpan(c.by)),
+    el('button', {class:'btn small', disabled:m.length > 0 || !canWrite(), text:'Remove this cluster', title:m.length ? 'Move its entries out first' : '', onclick:() => removeCluster(c.id)})));
+  const item = e => el('li', null, entryButton(e),
+    el('span', {class:'who'}, shortAuthors(e) + ' · ' + e.s + (isMoved(e) ? ' · moved here from ' + label(home(e)) : '')));
+  if (keys.length){
+    const ul = el('ul', {class:'list'});
+    keys.sort((a, b) => (a.key || 9) - (b.key || 9)).forEach(e => ul.append(item(e)));
+    p.append(el('div', null, el('h3', {text:'Key entries (' + keys.length + ' of 5)'}), ul));
+  }
+  CAT_ORDER.forEach(k => {
+    const rest = m.filter(e => e.c === k && !isKey(e)); if (!rest.length) return;
+    const ul = el('ul', {class:'list'}); rest.forEach(e => ul.append(item(e)));
+    p.append(el('div', null, el('h3', null, el('span', {class:'lg'}, miniSymbol(k), CATS[k].many + ' (' + rest.length + ')')), ul));
+  });
+  if (!m.length) p.append(el('p', {class:'muted', text:'Nothing here yet. Drag entries into this cluster.'}));
+}
+function changeRows(){
+  const rows = [];
+  overrides.forEach((o, id) => { const e = entryById.get(id); if (e) rows.push({e:e, o:o}); });
+  rows.sort((a, b) => String(b.o.at).localeCompare(String(a.o.at)));
+  return rows;
+}
+function renderChanges(){
+  const p = $('#pane-changes'); p.replaceChildren();
+  const rows = changeRows();
+  const total = rows.length + extra.size;
+  const badge = $('#chgcount'); badge.textContent = String(total); badge.hidden = !total;
+  p.append(el('div', null, el('h2', {text:'Proposed changes'}),
+    el('p', {class:'muted', text:rows.length ? rows.length + (rows.length === 1 ? ' entry differs' : ' entries differ') + ' from the starting draft.' : 'Nothing has been changed yet. Moves, key-entry changes and notes made by anyone appear here.'})));
+  p.append(el('div', {class:'rowf'},
+    el('button', {class:'btn', disabled:!rows.length, text:'Copy changes', onclick:() => copyText(changesTSV(), 'Changes')}),
+    el('button', {class:'btn', text:'Copy full list', onclick:() => copyText(fullTSV(), 'Full list')}),
+    extra.size ? el('button', {class:'btn', text:'Copy added and edited entries', onclick:() => copyText(extrasTSV(), 'Added and edited entries')}) : null));
+  if (mode === 'local') p.append(el('div', {class:'box note'},
+    el('p', {class:'small', text:(localWhy === 'viewonly' ? 'Your access is view-only. ' : 'This view cannot reach the shared store. ') +
+      'Your own changes are kept in this browser and nobody else sees them. Use Copy changes and send the list to Kai.'}),
+    layer.size ? el('div', {class:'rowf'}, el('button', {class:'btn small', text:'Clear my unsaved changes', onclick:clearLocal})) : null));
+  if (rows.length){
+    const ul = el('ul', {class:'list'});
+    rows.forEach(r => {
+      const e = r.e, o = r.o, parts = [];
+      if (isMoved(e)) parts.push(label(home(e)) + ' → ' + label(cur(e)));
+      if (typeof o.k === 'boolean') parts.push(o.k ? 'made a key entry' : 'no longer a key entry');
+      if (!parts.length && o.note) parts.push('note only');
+      ul.append(el('li', null, entryButton(e),
+        el('span', {class:'small', text:parts.join(' · ')}),
+        o.note ? el('span', {class:'small muted', text:'“' + o.note + '”'}) : null,
+        el('span', {class:'who'}, whoSpan(o.by), ' · ' + when(o.at), o.local ? el('span', {class:'tag local', text:'only in this browser'}) : null),
+        el('div', null, el('button', {class:'btn small', disabled:!canWrite(), text:'Undo', onclick:() => resetEntry(e)}))));
+    });
+    p.append(ul);
+  }
+  if (extra.size){
+    const ul = el('ul', {class:'list'});
+    entries.filter(e => e.added || e.edited).sort((a, b) => String(b.at).localeCompare(String(a.at))).forEach(e => ul.append(el('li', null, entryButton(e),
+      el('span', {class:'small', text:e.added ? 'added to ' + label(home(e)) : 'details edited'}),
+      el('span', {class:'who'}, whoSpan(e.by), ' · ' + when(e.at), layer.has('entries/' + e.id) && mode === 'local' ? el('span', {class:'tag local', text:'only in this browser'}) : null))));
+    p.append(el('div', null, el('h3', {text:'Entries added or edited on the map (' + extra.size + ')'}), ul));
+  }
+  if (custom.size){
+    const ul = el('ul', {class:'list'});
+    custom.forEach((c, id) => ul.append(el('li', null, el('button', {class:'linkbtn', text:c.name, onclick:() => pickCluster(id)}),
+      el('span', {class:'who'}, 'added by ', whoSpan(c.by), ' · ' + when(c.at) + ' · ' + members(id).length + ' entries'))));
+    p.append(el('div', null, el('h3', {text:'Clusters added by reviewers'}), ul));
+  }
+}
+function tsv(rows){ return rows.map(r => r.map(v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n'); }
+function changesTSV(){
+  const rows = [['Digest ID','Authors','Title','Starting cluster','Proposed cluster','Key entry','Changed by','When','Note']];
+  changeRows().forEach(r => rows.push([r.e.added ? 'added on the map' : r.e.id, r.e.a, r.e.t, label(home(r.e)), label(cur(r.e)),
+    typeof r.o.k === 'boolean' ? (r.o.k ? 'made key' : 'removed from key') : (isKey(r.e) ? 'key' : ''), who(r.o.by), r.o.at, r.o.note || '']));
+  return tsv(rows);
+}
+function fullTSV(){
+  const rows = [['Cluster','Key entry','Category','Authors','Title','Venue','Date','Digest ID','Starting cluster','Changed by']];
+  clusters.forEach(c => { const m = members(c.id).sort((a, b) => (isKey(b) - isKey(a)) || (CAT_ORDER.indexOf(a.c) - CAT_ORDER.indexOf(b.c)) || a.a.localeCompare(b.a));
+    m.forEach(e => { const o = overrides.get(e.id); rows.push([fullName(c), isKey(e) ? 'key' : '', CATS[e.c].one, e.a, e.t, e.s, e.d, e.added ? 'added on the map' : e.id, isMoved(e) ? label(home(e)) : '', o ? who(o.by) : '']); }); });
+  return tsv(rows);
+}
+function extrasTSV(){
+  const rows = [['Status','Digest ID','Kind','Issue','Date','Title','Authors','Venue','Link','Keywords','Cluster','Key entry','Note','By','When']];
+  entries.filter(e => e.added || e.edited).forEach(e => rows.push([e.added ? 'added' : 'edited', e.added ? '' : e.id, CATS[e.c].one, e.issue, e.d, e.t, e.a, e.s, e.u || '',
+    (e.k || []).join('; '), fullName(clusterById.get(cur(e))), isKey(e) ? 'key' : '', e.n || '', who(e.by), e.at]));
+  return tsv(rows);
+}
+async function copyText(text, what){
+  try { await navigator.clipboard.writeText(text); toast(what + ' copied. Paste into a sheet or an email.'); }
+  catch (err){ $('#fb-title').textContent = what + ': select all and copy'; const t = $('#fb-text'); t.value = text; $('#fallback').hidden = false; t.focus(); t.select(); }
+}
+$('#fb-close').addEventListener('click', () => { $('#fallback').hidden = true; });
+
+/* ================= legend and controls ================= */
+function buildLegend(){
+  const lg = $('#legend');
+  lg.append(el('span', {class:'cap', text:'Kind of publication'}));
+  CAT_ORDER.forEach(k => lg.append(el('button', {class:'lg', 'aria-pressed':'true', 'data-cat':k, title:'Show or hide ' + CATS[k].many.toLowerCase(),
+    onclick:ev => { const b = ev.currentTarget; const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
+      if (on) ui.cats.add(k); else ui.cats.delete(k); renderAll(false); }}, miniSymbol(k), CATS[k].many)));
+  const ns = 'http://www.w3.org/2000/svg';
+  const mk = (drawIt, text) => { const s = document.createElementNS(ns,'svg'); s.setAttribute('width','26'); s.setAttribute('height','16'); s.setAttribute('viewBox','-13 -8 26 16'); s.setAttribute('aria-hidden','true'); drawIt(s); return el('span', {class:'lg'}, s, text); };
+  lg.append(el('span', {class:'gap'}),
+    mk(s => { const g = document.createElementNS(ns,'g'); g.setAttribute('class','node law key'); const p = document.createElementNS(ns,'path'); p.setAttribute('class','mark'); p.setAttribute('d', symbolPath('LR', 6.5)); g.append(p); s.append(g); }, 'Key entry'),
+    mk(s => { const g = document.createElementNS(ns,'g'); g.setAttribute('class','node disc is-moved'); const r = document.createElementNS(ns,'circle'); r.setAttribute('class','moved'); r.setAttribute('r','7.2'); const p = document.createElementNS(ns,'path'); p.setAttribute('class','mark'); p.setAttribute('d', symbolPath('OD', 4.6)); g.append(r, p); s.append(g); }, 'Moved'),
+    mk(s => { const l = document.createElementNS(ns,'line'); l.setAttribute('class','tether'); l.setAttribute('x1','-11'); l.setAttribute('x2','11'); s.append(l); }, 'Where it started'),
+    mk(s => { const l = document.createElementNS(ns,'line'); l.setAttribute('class','link cross'); l.setAttribute('x1','-11'); l.setAttribute('x2','11'); l.style.strokeOpacity = '.7'; s.append(l); }, 'Shared title or keyword terms'));
+}
+let issueKey = '';
+function syncIssues(){
+  const all = Array.from(new Set(entries.map(e => e.issue))).sort((a, b) => Number(a) - Number(b)), key = all.join(',');
+  if (key === issueKey) return all;
+  const before = new Set(issueKey ? issueKey.split(',') : all);
+  all.forEach(n => { if (!before.has(n)) ui.issues.add(n); });
+  Array.from(ui.issues).forEach(n => { if (all.indexOf(n) < 0) ui.issues.delete(n); });
+  if (!ui.issues.size) all.forEach(n => ui.issues.add(n));
+  issueKey = key;
+  const box = $('#issues'); box.replaceChildren();
+  all.forEach(n => box.append(el('button', {'aria-pressed':String(ui.issues.has(n)), text:n, title:'Issue No. ' + n + (ISSUE_SPAN[n] ? ' (' + ISSUE_SPAN[n] + ')' : ''),
+    onclick:ev => { const b = ev.currentTarget; const on = b.getAttribute('aria-pressed') !== 'true';
+      if (!on && ui.issues.size === 1) return; b.setAttribute('aria-pressed', String(on)); if (on) ui.issues.add(n); else ui.issues.delete(n); renderAll(false); }})));
+  return all;
+}
+$('#q').addEventListener('input', ev => { ui.q = ev.target.value.trim().toLowerCase(); renderAll(false); });
+$('#q').addEventListener('keydown', ev => { if (ev.key === 'Enter' && ui.q){ const hit = entries.find(matches); if (hit) pickEntry(hit.id, true); } });
+$('#linkmode').addEventListener('change', ev => { ui.linkMode = ev.target.value; renderAll(false); });
+$('#flagbtn').addEventListener('click', () => { ui.flagOnly = !ui.flagOnly; renderAll(false); });
+$('#addbtn').addEventListener('click', () => { ui.addOpen = true; setTab('over'); renderAll(false); });
+$('#addentry').addEventListener('click', () => openForm('add'));
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape'){ if (!$('#fallback').hidden){ $('#fallback').hidden = true; return; } if (ui.form) return; ui.sel = null; renderAll(false); } });
+
+/* ================= render everything ================= */
+function renderAll(relayout){
+  if (relayout) layoutClusters();
+  entries.forEach(e => { e.sug = suggestion(e); });
+  const flagged = entries.filter(e => e.sug).length;
+  const fb = $('#flagbtn'); fb.textContent = 'Possible misfits (' + flagged + ')'; fb.setAttribute('aria-pressed', String(ui.flagOnly));
+  const themes = clusters.filter(c => c.kind === 'kai' || c.kind === 'proposed').length, subs = clusters.filter(c => c.parent).length;
+  const issues = syncIssues();
+  $('#subline').textContent = '2026 Scholarship Digest, Issues ' + issues[0] + ' to ' + issues[issues.length - 1] + ' · ' + entries.length + ' entries · ' + themes + ' themes, ' + (subs ? subs + ' subclusters, ' : '') + (clusters.length - themes - subs - 1) + ' other clusters';
+  $('#addentry').hidden = !manage;
+  const filtered = ui.q || ui.flagOnly || ui.firstPassOnly || ui.issues.size < issues.length || ui.cats.size < CAT_ORDER.length;
+  $('#qcount').textContent = filtered ? entries.filter(matches).length + ' shown' : '';
+  renderMap();
+  renderOverview(); renderEntry(); renderCluster(); renderChanges();
+  if (relayout) reheat();
+  resolveNames();
+}
+
+rebuildClusters(); layoutClusters(); seed();
+buildLegend();
+renderMap(); settle(260);
+renderAll(false);
+fit(false);
+requestAnimationFrame(() => { if (!userZoomed) fit(false); });
+connect();
+})();
+</script>
+</body>
+</html>
